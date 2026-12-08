@@ -6,6 +6,8 @@ export const VANS = data as Van[];
 export const getVan = (slug: string) => VANS.find((v) => v.slug === slug.toLowerCase());
 
 export const photo = (van: Pick<Van, "slug">, n: number) => `/vans/${van.slug}-${n}.webp`;
+/** View-transition name shared by a van's card photo and its gallery photo, so one morphs into the other. */
+export const vanPhotoName = (slug: string) => `van-photo-${slug}`;
 
 export const AMENITIES: Record<string, string> = {
   kitchen: "Kitchen & utensils", hob: "Hob", oven: "Oven & grill", fridge: "Fridge", sink: "Sink",

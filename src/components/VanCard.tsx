@@ -1,8 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { gbp } from "@/lib/hire";
 import type { Van } from "@/lib/types";
-import { photo } from "@/lib/vans";
+import { photo, vanPhotoName } from "@/lib/vans";
 import { ArrowRight } from "./Icons";
 
 type Props = {
@@ -18,11 +19,13 @@ export function VanCard({ van, href, nights, available }: Props) {
   const taken = available === false;
   return (
     <Link className={"van-card" + (taken ? " is-taken" : "")} href={href}>
-      <span className="van-card-img">
-        {available != null && <span className={"van-card-flag" + (taken ? "" : " is-free")}>{taken ? "Booked on your dates" : "Free on your dates"}</span>}
-        <Image src={photo(van, 1)} alt={`${van.name}, ${van.berths}-berth ${van.category.toLowerCase()}`} fill sizes="(max-width: 620px) 38vw, (max-width: 980px) 50vw, 400px" />
-        <Image src={photo(van, 2)} alt="" fill sizes="(max-width: 620px) 38vw, (max-width: 980px) 50vw, 400px" />
-      </span>
+      <ViewTransition name={vanPhotoName(van.slug)} share="van-photo" default="none">
+        <span className="van-card-img">
+          {available != null && <span className={"van-card-flag" + (taken ? "" : " is-free")}>{taken ? "Booked on your dates" : "Free on your dates"}</span>}
+          <Image src={photo(van, 1)} alt={`${van.name}, ${van.berths}-berth ${van.category.toLowerCase()}`} fill sizes="(max-width: 620px) 38vw, (max-width: 980px) 50vw, 400px" />
+          <Image src={photo(van, 2)} alt="" fill sizes="(max-width: 620px) 38vw, (max-width: 980px) 50vw, 400px" />
+        </span>
+      </ViewTransition>
       <span className="van-card-body">
         <span className="van-card-row">
           <b>{van.name}</b>
