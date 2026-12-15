@@ -43,6 +43,7 @@ export function MobileMenu() {
             <li key={n.href}><Link href={n.href} onClick={() => setOpen(false)}>{n.label}</Link></li>
           ))}
           <li><Link href="/documents" onClick={() => setOpen(false)}>Upload documents</Link></li>
+          <li><Link href="/pay" onClick={() => setOpen(false)}>Pay your balance</Link></li>
         </ul>
         <div className="menu-foot">
           <span className="tel">{PHONE}</span>

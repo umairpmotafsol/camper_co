@@ -32,7 +32,7 @@ export function VanBooking({ van }: { van: Van }) {
   return (
     <aside className="booking sticker" id="book" aria-labelledby="book-title">
       <h2 id="book-title">Check your dates</h2>
-      <p className="hint">Step 1 of 3. At least 3 nights, or 7 in July and August. No payment online.</p>
+      <p className="hint">Step 1 of 3. At least 3 nights, or 7 in July and August. Nothing to pay yet.</p>
       <div className="b-fields">
         <DateRangeField ref={picker} value={sel} onChange={setSel} held={held} availability={ready ? "ready" : "loading"} />
         <div>
@@ -87,7 +87,7 @@ export function VanBookingFallback({ van }: { van: Van }) {
   return (
     <aside className="booking sticker" id="book" aria-labelledby="book-title">
       <h2 id="book-title">Check your dates</h2>
-      <p className="hint">Step 1 of 3. At least 3 nights, or 7 in July and August. No payment online.</p>
+      <p className="hint">Step 1 of 3. At least 3 nights, or 7 in July and August. Nothing to pay yet.</p>
       <p className="no-dates">Loading the calendar for {van.name}…</p>
     </aside>
   );

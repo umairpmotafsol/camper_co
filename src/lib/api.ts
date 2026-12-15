@@ -1,10 +1,10 @@
 /* The site's only door to data. Each function matches an endpoint of the CamperCo API
    (vans.list, vans.calendar, bookings.create, bookings.byReference, documents upload,
-   contact.send). Until camper_co_backend exists they run in the browser against local
+   payments.balance, payments.createCheckout, payments.checkoutResult, contact.send). Until camper_co_backend exists they run in the browser against local
    data and localStorage, so swapping in real requests later changes this file only. */
 
 import { addDays, checkRange, nightsBetween, nightsOf, quote, todayISO } from "./hire";
-import type { Booking, BookingInput, Customer, DateRange, DocumentKind, EnquiryInput, UploadedDocument, Van } from "./types";
+import type { Balance, Booking, BookingInput, CheckoutResult, Customer, DateRange, DocumentKind, EnquiryInput, UploadedDocument, Van } from "./types";
 import { VANS, getVan } from "./vans";
 
 export class ApiError extends Error {
@@ -182,6 +182,102 @@ export async function uploadDocuments(reference: string, fullName: string, files
   b.documents = [...b.documents.filter((d) => !files.some((f) => f.kind === d.kind)), ...added];
   write(BOOKINGS_KEY, all);
   return b.documents;
+}
+
+/* ---------- payments ---------- */
+
+/* Customers pay the hire (all of it or in parts) by card through Stripe Checkout. The backend
+   creates the Checkout session, Stripe takes the card on its own page, and Stripe's webhook tells
+   the backend the money has arrived, which records it against the booking. The site never sees
+   card details. The security deposit is not paid here: it is taken at collection. */
+
+/** The smallest part payment, unless the whole outstanding balance is less than this. */
+export const MIN_PART_PAYMENT = 50;
+
+const CHECKOUT_KEY = "cc:checkouts";
+
+/* A confirmed sample booking, part paid, so the payment page can be tried before the backend exists.
+   Reference TC-DEMO26, email demo@thecamperco.uk. Remove with the rest of this mock. */
+export const DEMO_PAYMENT = { reference: "TC-DEMO26", email: "demo@thecamperco.uk" };
+
+function bookingsWithDemo(): Booking[] {
+  const all = read<Booking[]>(BOOKINGS_KEY, []);
+  if (all.some((b) => b.reference === DEMO_PAYMENT.reference)) return all;
+  const van = VANS[0];
+  const range = { from: addDays(todayISO(), 24), to: addDays(todayISO(), 28) };
+  const q = quote(van, range, {});
+  const demo: Booking = {
+    reference: DEMO_PAYMENT.reference, vanSlug: van.slug, ...range, nights: q.nights, people: 2, extraDriver: false, pet: false,
+    customer: { fullName: "Sam Demo", email: DEMO_PAYMENT.email, phone: "07700 900000", address1: "1 Sample Street", address2: "", town: "Leeds", postcode: "LS1 4DY" },
+    hireTotal: q.total, deposit: q.deposit, status: "confirmed", createdAt: new Date().toISOString(), documents: [],
+    payments: [{ id: "pay_demo", amount: Math.round(q.total * 0.3), paidAt: new Date().toISOString() }],
+  };
+  write(BOOKINGS_KEY, [...all, demo]);
+  return [...all, demo];
+}
+
+const sameEmail = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+function balanceOf(b: Booking): Balance {
+  const paid = (b.payments ?? []).reduce((s, p) => s + p.amount, 0);
+  return { booking: b, paid, outstanding: Math.max(0, b.hireTotal - paid) };
+}
+
+function findForPayment(all: Booking[], reference: string, email: string) {
+  const b = all.find((x) => x.reference === normaliseReference(reference));
+  if (!b || !sameEmail(b.customer.email, email)) {
+    throw new ApiError("We couldn't find a booking with that reference and email. Check both match your confirmation email.");
+  }
+  return b;
+}
+
+/** Why an amount can't be paid, or null if it can. The same rules the server checks. */
+export function paymentProblem(amount: number, outstanding: number): string | null {
+  if (!Number.isInteger(amount) || amount < 1) return "Enter an amount in whole pounds.";
+  if (amount > outstanding) return `That's more than you owe. The most you can pay is £${outstanding.toLocaleString("en-GB")}.`;
+  if (amount < Math.min(MIN_PART_PAYMENT, outstanding)) return `Part payments start at £${MIN_PART_PAYMENT}.`;
+  return null;
+}
+
+/** payments.balance: what has been paid and what is left. Needs the email on the booking. */
+export async function getBalance(reference: string, email: string): Promise<Balance> {
+  await wait(400);
+  return balanceOf(findForPayment(bookingsWithDemo(), reference, email));
+}
+
+/** payments.createCheckout: opens a Stripe Checkout session for this amount and returns its URL.
+    The real session sends the customer back to /pay/complete?session_id=…, or to /pay?ref=…&cancelled=1.
+    This mock skips Stripe's page and goes straight to the return page. */
+export async function startCheckout(reference: string, email: string, amount: number): Promise<{ url: string }> {
+  await wait(700);
+  const b = findForPayment(bookingsWithDemo(), reference, email);
+  if (b.status === "cancelled") throw new ApiError("This booking has been cancelled, so there's nothing to pay.");
+  if (b.status === "pending") throw new ApiError("We're still confirming this booking. You can pay once we have, usually within one working day.");
+  const problem = paymentProblem(amount, balanceOf(b).outstanding);
+  if (problem) throw new ApiError(problem);
+  const id = "cs_test_" + Array.from({ length: 16 }, () => REF_CHARS[Math.floor(Math.random() * REF_CHARS.length)]).join("");
+  write(CHECKOUT_KEY, { ...read<Record<string, unknown>>(CHECKOUT_KEY, {}), [id]: { reference: b.reference, amount, done: false } });
+  return { url: `/pay/complete?session_id=${id}` };
+}
+
+/** payments.checkoutResult: how a Checkout session ended. The backend asks Stripe; the payment itself
+    is recorded by Stripe's webhook, so refreshing this page never records it twice. */
+export async function getCheckoutResult(sessionId: string): Promise<CheckoutResult> {
+  await wait(500);
+  const sessions = read<Record<string, { reference: string; amount: number; done: boolean }>>(CHECKOUT_KEY, {});
+  const session = sessions[sessionId];
+  if (!session) throw new ApiError("We couldn't find that payment. If money has left your account, call us and we'll sort it out.");
+  const all = bookingsWithDemo();
+  const b = all.find((x) => x.reference === session.reference);
+  if (!b) throw new ApiError("We couldn't find the booking for this payment. Please call us.");
+  if (!session.done) {
+    b.payments = [...(b.payments ?? []), { id: "pay_" + sessionId.slice(-10), amount: session.amount, paidAt: new Date().toISOString() }];
+    session.done = true;
+    write(BOOKINGS_KEY, all);
+    write(CHECKOUT_KEY, sessions);
+  }
+  const { paid, outstanding } = balanceOf(b);
+  return { reference: b.reference, amount: session.amount, status: "paid", paid, outstanding, hireTotal: b.hireTotal };
 }
 
 /* ---------- contact ---------- */

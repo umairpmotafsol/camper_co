@@ -36,13 +36,14 @@ export function SiteFooter() {
               <li><Link href="/about">About us</Link></li>
               <li><Link href="/faq">FAQs</Link></li>
               <li><Link href="/documents">Upload documents</Link></li>
+              <li><Link href="/pay">Pay your balance</Link></li>
               <li><Link href="/terms">Hire terms</Link></li>
             </ul>
           </div>
         </div>
         <div className="legal">
           <p>© 2026 The Camper Co. All rights reserved.</p>
-          <p>No payment is taken online. Every booking is confirmed by the team.</p>
+          <p>Nothing is paid when you book. Every booking is confirmed by the team first.</p>
         </div>
       </div>
     </footer>

@@ -74,7 +74,7 @@ export default function AboutPage() {
           <div className="wrap cta">
             <div>
               <h2 id="cta-title">The kettle&apos;s on. Shall we sort your dates?</h2>
-              <p>Check what&apos;s free, pick your van and we&apos;ll take care of the rest. No payment online, no pressure.</p>
+              <p>Check what&apos;s free, pick your van and we&apos;ll take care of the rest. Nothing to pay until we confirm, no pressure.</p>
             </div>
             <div className="cta-side">
               <Link className="btn btn-primary" href="/campers">See what&apos;s free</Link>

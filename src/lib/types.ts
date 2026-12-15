@@ -63,6 +63,32 @@ export type Booking = Omit<BookingInput, "termsAccepted"> & {
   status: BookingStatus;
   createdAt: string;
   documents: UploadedDocument[];
+  /** Card payments taken online through Stripe. Missing on bookings saved before online payments. */
+  payments?: Payment[];
+};
+
+/** One card payment towards the hire, taken through Stripe Checkout. Amounts are whole pounds. */
+export type Payment = {
+  id: string;
+  amount: number;
+  paidAt: string;
+};
+
+/** What the Pay your balance page shows for a booking. */
+export type Balance = {
+  booking: Booking;
+  paid: number;
+  outstanding: number;
+};
+
+/** The outcome of a Stripe Checkout session, read back on the return page. */
+export type CheckoutResult = {
+  reference: string;
+  amount: number;
+  status: "paid" | "unpaid";
+  paid: number;
+  outstanding: number;
+  hireTotal: number;
 };
 
 export type EnquiryInput = {

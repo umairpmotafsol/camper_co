@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { ApiError, getBooking, lastBookingName, normaliseReference } from "@/lib/api";
+import { gbp } from "@/lib/hire";
 import { PHONE } from "@/lib/site";
 import type { Booking, BookingStatus } from "@/lib/types";
 import { getVan } from "@/lib/vans";
@@ -73,6 +74,8 @@ export function BookingView({ params }: { params: Promise<{ reference: string }>
   const van = getVan(booking.vanSlug);
   const status = STATUS[booking.status];
   const docsDone = booking.documents.some((d) => d.kind === "photo_id") && booking.documents.some((d) => d.kind === "proof_of_address");
+  const paid = (booking.payments ?? []).reduce((s, p) => s + p.amount, 0);
+  const paidUp = paid >= booking.hireTotal;
 
   return (
     <div className="confirm">
@@ -101,6 +104,11 @@ export function BookingView({ params }: { params: Promise<{ reference: string }>
                 <h3>Upload your documents</h3>
                 <p>Photo ID and proof of address dated within the last three months. It takes about two minutes.</p>
                 {docsDone ? <p className="done-note">Thanks, we have your documents.</p> : <Link className="btn btn-sm" href={`/documents?ref=${booking.reference}`}>Upload documents</Link>}
+              </li>
+              <li className={paidUp ? "is-done" : undefined}>
+                <h3>Pay your balance</h3>
+                {!paidUp && <p>Once we&apos;ve confirmed, pay the {gbp(booking.hireTotal)} hire by card before pick-up, all at once or in parts.{paid > 0 ? ` You've paid ${gbp(paid)} so far.` : ""}</p>}
+                {paidUp ? <p className="done-note">Thanks, your hire is paid in full.</p> : booking.status === "confirmed" && <Link className="btn btn-sm" href={`/pay?ref=${booking.reference}`}>{paid > 0 ? "Pay the rest" : "Pay now"}</Link>}
               </li>
               <li>
                 <h3>Collect from Leeds</h3>

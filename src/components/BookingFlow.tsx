@@ -166,7 +166,7 @@ export function BookingFlow({ van }: { van: Van }) {
               <ul className="ticks next-list">
                 <li>We call or email to confirm, usually within one working day.</li>
                 <li>You upload photo ID and proof of address before collection.</li>
-                <li>You pay the hire and the refundable deposit when we confirm. Nothing is taken online.</li>
+                <li>Nothing is taken now. Once we confirm, you can pay the hire online by card, all at once or in parts. The refundable deposit is taken at collection.</li>
               </ul>
 
               <div className="form-actions">

@@ -20,6 +20,8 @@ npm run build && npm start
 | `/book/[slug]?from&to&people&driver&pet` | Steps 2 and 3: hirer's details, then check and send |
 | `/booking/[reference]` | Confirmation and status; asks for the full name unless just booked |
 | `/documents?ref=` | Find a booking, then upload photo ID and proof of address |
+| `/pay?ref=` | Pay your balance: find a booking by reference and email, see what's paid and what's left, pay all of it or part (from £50) by card through Stripe |
+| `/pay/complete?session_id=` | Where Stripe returns the customer: the amount paid and what's still to pay |
 | `/about`, `/faq`, `/terms`, `/contact` | Content pages; contact has the message form |
 
 Staff and admin screens are planned for the separate `camper_co_admin` repo.
@@ -28,10 +30,28 @@ Staff and admin screens are planned for the separate `camper_co_admin` repo.
 
 `src/lib/api.ts` is the only place pages get data from. Each function matches an endpoint of the
 API planned for `camper_co_backend` (`vans.list`, `vans.calendar`, `bookings.create`,
-`bookings.byReference`, `POST /api/documents`, `contact.send`). For now it runs in the browser:
+`bookings.byReference`, `POST /api/documents`, `payments.balance`, `payments.createCheckout`,
+`payments.checkoutResult`, `contact.send`). For now it runs in the browser:
 vans come from `src/lib/vans-data.json`, sample bookings fill the calendars, and new bookings,
 document details and messages are kept in `localStorage`. Connecting the backend means
 replacing the bodies of those functions with requests.
+
+### Online payments (Stripe)
+
+Customers pay the hire online from `/pay`, linked from the footer, the menu, their booking page and
+the admin's "Copy payment link". The site holds no Stripe keys and never sees card details:
+
+1. `getBalance(reference, email)` returns the booking, what's been paid and what's left.
+2. `startCheckout(reference, email, amount)` asks the backend to create a Stripe Checkout session
+   for that amount and returns its URL; the browser goes there. The backend must check the amount
+   again (whole pounds, at most the balance, at least £50 unless paying the rest).
+   Success URL: `/pay/complete?session_id={CHECKOUT_SESSION_ID}`. Cancel URL: `/pay?ref=…&cancelled=1`.
+3. Stripe's webhook (`checkout.session.completed`) tells the backend to record the payment.
+4. `getCheckoutResult(sessionId)` shows the outcome on the return page. It only reads; it never records.
+
+The security deposit is not paid online; it's taken at collection. Until the backend exists the mock
+skips Stripe's page and records the payment itself. To try it, use booking `TC-DEMO26` with
+`demo@thecamperco.uk`, or a booking you've just made on the site.
 
 Hire rules live in `src/lib/hire.ts`: 3 nights minimum (7 for July and August pick-ups),
 28 nights maximum, no past dates, and no stay running through a booked night.
