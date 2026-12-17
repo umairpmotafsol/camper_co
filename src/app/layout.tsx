@@ -14,7 +14,7 @@ const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree", displa
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "Motorhome & Campervan Hire Leeds | The Camper Co", template: "%s | The Camper Co" },
-  description: "Campervan and motorhome hire from our Leeds depot. Ten vans, one small team. Browse every van inside and out, check dates and send a booking request.",
+  description: "Campervan and motorhome hire from our Leeds depot. Ten vans, one small team. Browse every van inside and out, check dates and book online.",
   openGraph: { type: "website", siteName: "The Camper Co", locale: "en_GB", images: [{ url: "/vans/lottie-1.webp", alt: "Lottie, one of The Camper Co's campervans" }] },
 };
 

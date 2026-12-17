@@ -124,11 +124,6 @@ export function PayFlow() {
 
           {booking.status === "cancelled" ? (
             <div className="notice is-error" role="alert">This booking has been cancelled, so there&apos;s nothing to pay. Call us on {PHONE} if that&apos;s a surprise.</div>
-          ) : booking.status === "pending" ? (
-            <div className="notice" role="status">
-              <p>We&apos;re still confirming this booking.</p>
-              <p>You can pay here once we have, usually within one working day. We&apos;ll call or email {booking.customer.email} when it&apos;s confirmed.</p>
-            </div>
           ) : outstanding === 0 ? (
             <div className="notice is-ok" role="status">
               <p><Check size={14} /> Your hire is paid in full.</p>

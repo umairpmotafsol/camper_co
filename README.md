@@ -79,4 +79,8 @@ The project deploys as a standard Next.js app. Vercel detects the framework, so 
 
 `.env*` files are git-ignored and must not be committed. Set any values in the Vercel dashboard instead.
 
-**Before pointing the real domain at it:** the booking request, document upload and contact form still use the mock in `src/lib/api.ts`. They work in the visitor's browser, but nothing reaches the team until `camper_co_backend` is connected.
+**Before pointing the real domain at it:** booking, document upload and contact form still use the mock in `src/lib/api.ts`. They work in the visitor's browser, but nothing reaches the team until `camper_co_backend` is connected.
+
+## Extending a hire (`/extend`)
+
+The team sends an extension from the admin. The customer's email link opens `/extend?offer=…`, which shows the extra nights and cost; they tick to accept the updated hire agreement, sign on the pad and pay through Stripe Checkout, then land on `/extend/complete`. Endpoints: `extensions.get`, `extensions.signAndPay`, `extensions.result` in `src/lib/api.ts`. For now the link carries the offer itself; the backend should use a one-time token, confirm the extension from Stripe's webhook, and email the signed agreement.

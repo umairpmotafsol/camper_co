@@ -1,10 +1,11 @@
 /* The site's only door to data. Each function matches an endpoint of the CamperCo API
    (vans.list, vans.calendar, bookings.create, bookings.byReference, documents upload,
-   payments.balance, payments.createCheckout, payments.checkoutResult, contact.send). Until camper_co_backend exists they run in the browser against local
+   payments.balance, payments.createCheckout, payments.checkoutResult, extensions.get, extensions.signAndPay,
+   extensions.result, contact.send). Until camper_co_backend exists they run in the browser against local
    data and localStorage, so swapping in real requests later changes this file only. */
 
 import { addDays, checkRange, nightsBetween, nightsOf, quote, todayISO } from "./hire";
-import type { Balance, Booking, BookingInput, CheckoutResult, Customer, DateRange, DocumentKind, EnquiryInput, UploadedDocument, Van } from "./types";
+import type { Balance, Booking, BookingInput, CheckoutResult, Customer, DateRange, DocumentKind, EnquiryInput, ExtensionOffer, ExtensionState, UploadedDocument, Van } from "./types";
 import { VANS, getVan } from "./vans";
 
 export class ApiError extends Error {
@@ -29,6 +30,10 @@ function read<T>(key: string, fallback: T): T {
 }
 const write = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
 
+/** The bookings saved in this browser. Any saved as requests, before bookings were confirmed straight away, count as confirmed. */
+const storedBookings = (): Booking[] =>
+  read<Booking[]>(BOOKINGS_KEY, []).map((b) => ((b.status as string) === "pending" ? { ...b, status: "confirmed" } : b));
+
 const sameName = (a: string, b: string) => a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
 
 /* ---------- availability ---------- */
@@ -49,7 +54,7 @@ function sampleNights(slug: string) {
 
 function heldNights(slug: string) {
   const held = new Set(sampleNights(slug));
-  for (const b of read<Booking[]>(BOOKINGS_KEY, [])) {
+  for (const b of storedBookings()) {
     if (b.vanSlug === slug && b.status !== "cancelled") nightsOf(b).forEach((d) => held.add(d));
   }
   return held;
@@ -95,11 +100,11 @@ export function validateCustomer(c: Customer, termsAccepted: boolean) {
   if (!c.address1.trim()) e.address1 = "Enter the first line of your address.";
   if (!c.town.trim()) e.town = "Enter your town or city.";
   if (!POSTCODE_RE.test(c.postcode.trim())) e.postcode = "Enter a UK postcode, like LS1 4DY.";
-  if (!termsAccepted) e.termsAccepted = "Please read and accept the hire terms to send your request.";
+  if (!termsAccepted) e.termsAccepted = "Please read and accept the hire terms to book.";
   return e;
 }
 
-/** bookings.create: stores a pending request and returns its reference. */
+/** bookings.create: books the van straight away (no approval step) and returns the reference. */
 export async function createBooking(input: BookingInput): Promise<{ reference: string }> {
   await wait(600);
   const van = getVan(input.vanSlug);
@@ -123,11 +128,11 @@ export async function createBooking(input: BookingInput): Promise<{ reference: s
     customer: Object.fromEntries(Object.entries(input.customer).map(([k, v]) => [k, v.trim()])) as Customer,
     hireTotal: q.total,
     deposit: q.deposit,
-    status: "pending",
+    status: "confirmed",
     createdAt: new Date().toISOString(),
     documents: [],
   };
-  write(BOOKINGS_KEY, [...read<Booking[]>(BOOKINGS_KEY, []), booking]);
+  write(BOOKINGS_KEY, [...storedBookings(), booking]);
   sessionStorage.setItem(LAST_BOOKING_KEY, JSON.stringify({ reference: booking.reference, fullName: booking.customer.fullName }));
   return { reference: booking.reference };
 }
@@ -136,7 +141,7 @@ export async function createBooking(input: BookingInput): Promise<{ reference: s
 export async function getBooking(reference: string, fullName: string): Promise<Booking> {
   await wait(300);
   const ref = normaliseReference(reference);
-  const b = read<Booking[]>(BOOKINGS_KEY, []).find((x) => x.reference === ref);
+  const b = storedBookings().find((x) => x.reference === ref);
   if (!b || !sameName(b.customer.fullName, fullName)) {
     throw new ApiError("We couldn't find a booking with that reference and name. Check both match your confirmation email.");
   }
@@ -170,7 +175,7 @@ export function checkFile(file: File): string | null {
 /** POST /api/documents: attaches files to a booking. Only the file details are kept in this mock. */
 export async function uploadDocuments(reference: string, fullName: string, files: { kind: DocumentKind; file: File }[]): Promise<UploadedDocument[]> {
   await wait(900);
-  const all = read<Booking[]>(BOOKINGS_KEY, []);
+  const all = storedBookings();
   const b = all.find((x) => x.reference === normaliseReference(reference));
   if (!b || !sameName(b.customer.fullName, fullName)) throw new ApiError("We couldn't match that booking. Please find it again.");
   for (const f of files) {
@@ -201,7 +206,7 @@ const CHECKOUT_KEY = "cc:checkouts";
 export const DEMO_PAYMENT = { reference: "TC-DEMO26", email: "demo@thecamperco.uk" };
 
 function bookingsWithDemo(): Booking[] {
-  const all = read<Booking[]>(BOOKINGS_KEY, []);
+  const all = storedBookings();
   if (all.some((b) => b.reference === DEMO_PAYMENT.reference)) return all;
   const van = VANS[0];
   const range = { from: addDays(todayISO(), 24), to: addDays(todayISO(), 28) };
@@ -252,7 +257,6 @@ export async function startCheckout(reference: string, email: string, amount: nu
   await wait(700);
   const b = findForPayment(bookingsWithDemo(), reference, email);
   if (b.status === "cancelled") throw new ApiError("This booking has been cancelled, so there's nothing to pay.");
-  if (b.status === "pending") throw new ApiError("We're still confirming this booking. You can pay once we have, usually within one working day.");
   const problem = paymentProblem(amount, balanceOf(b).outstanding);
   if (problem) throw new ApiError(problem);
   const id = "cs_test_" + Array.from({ length: 16 }, () => REF_CHARS[Math.floor(Math.random() * REF_CHARS.length)]).join("");
@@ -278,6 +282,72 @@ export async function getCheckoutResult(sessionId: string): Promise<CheckoutResu
   }
   const { paid, outstanding } = balanceOf(b);
   return { reference: b.reference, amount: session.amount, status: "paid", paid, outstanding, hireTotal: b.hireTotal };
+}
+
+/* ---------- extending a hire ---------- */
+
+const EXTENSIONS_KEY = "cc:extensions";
+
+/** Read the offer in an extension link. The backend will look up a one-time token instead; for now
+    the admin puts the offer itself in the link (base64url JSON). */
+function decodeOffer(token: string): ExtensionOffer {
+  try {
+    const b64 = token.replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
+    const offer = JSON.parse(new TextDecoder().decode(bytes)) as ExtensionOffer;
+    if (!offer.id || !REFERENCE_PATTERN.test(offer.reference) || !(offer.due >= 0)) throw new Error();
+    return offer;
+  } catch {
+    throw new ApiError("This extension link isn't complete. Open it again from your email, or call us.");
+  }
+}
+
+/** extensions.get: the offer behind a link, and whether it's still open. */
+export async function getExtension(token: string): Promise<{ offer: ExtensionOffer; state: ExtensionState }> {
+  await wait(400);
+  const offer = decodeOffer(token);
+  const state = read<Record<string, ExtensionState>>(EXTENSIONS_KEY, {})[offer.id] ?? { status: "open" };
+  return { offer, state };
+}
+
+/** extensions.signAndPay: save the customer's signature on the updated agreement and open Stripe
+    Checkout for what's due. Stripe's webhook then confirms the extension and the updated agreement is
+    emailed. This mock goes straight to the return page. */
+export async function signAndPayExtension(token: string, signature: { name: string; image: string }): Promise<{ url: string }> {
+  await wait(700);
+  const offer = decodeOffer(token);
+  const states = read<Record<string, ExtensionState>>(EXTENSIONS_KEY, {});
+  if (states[offer.id]?.status === "paid") throw new ApiError("This extension is already paid for.");
+  if (!signature.name.trim() || !signature.image) throw new ApiError("Please sign the updated agreement first.");
+  const id = "cs_test_" + Array.from({ length: 16 }, () => REF_CHARS[Math.floor(Math.random() * REF_CHARS.length)]).join("");
+  write(CHECKOUT_KEY, { ...read<Record<string, unknown>>(CHECKOUT_KEY, {}), [id]: { extension: token, amount: offer.due, done: false } });
+  return { url: `/extend/complete?session_id=${id}` };
+}
+
+/** extensions.result: how the payment for an extension ended. Recorded once, however often it's read. */
+export async function getExtensionResult(sessionId: string): Promise<ExtensionOffer> {
+  await wait(500);
+  const sessions = read<Record<string, { extension?: string; amount: number; done: boolean }>>(CHECKOUT_KEY, {});
+  const session = sessions[sessionId];
+  if (!session?.extension) throw new ApiError("We couldn't find that payment. If money has left your account, call us and we'll sort it out.");
+  const offer = decodeOffer(session.extension);
+  if (!session.done) {
+    const states = read<Record<string, ExtensionState>>(EXTENSIONS_KEY, {});
+    write(EXTENSIONS_KEY, { ...states, [offer.id]: { status: "paid", paidAt: new Date().toISOString() } });
+    // A booking made on this website moves to the new return date too.
+    const all = storedBookings();
+    const b = all.find((x) => x.reference === offer.reference);
+    if (b) {
+      b.to = offer.to;
+      b.nights = nightsBetween(b.from, b.to);
+      b.hireTotal = offer.hireTotal;
+      if (offer.due) b.payments = [...(b.payments ?? []), { id: "pay_" + sessionId.slice(-10), amount: offer.due, paidAt: new Date().toISOString() }];
+      write(BOOKINGS_KEY, all);
+    }
+    session.done = true;
+    write(CHECKOUT_KEY, sessions);
+  }
+  return offer;
 }
 
 /* ---------- contact ---------- */

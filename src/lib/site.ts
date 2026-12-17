@@ -14,8 +14,8 @@ export const NAV = [
 ] as const;
 
 export const HOW_STEPS = [
-  { when: "Today", title: "Send a request", text: "Choose your dates and a van. Booking online is a request, so there's nothing to pay yet." },
-  { when: "Within a working day", title: "We confirm", text: "One of the team calls or emails to check the details. Then you can pay the hire online, all at once or in parts." },
+  { when: "Today", title: "Book online", text: "Choose your dates and a van. Your booking is confirmed straight away, with nothing to pay yet." },
+  { when: "Any time before pick-up", title: "Pay the hire", text: "Pay online by card, all at once or in parts. Your booking reference and email are all you need." },
   { when: "Before you travel", title: "Send your documents", text: "Upload photo ID and proof of address dated within the last three months." },
   { when: "Collection day, from 3pm", title: "Pick up in Leeds", text: "Bring your licence and a card for the deposit. The handover takes about half an hour." },
   { when: "Last day, by 11am", title: "Bring it back", text: "Same fuel as it left with. We check the van over and return your deposit." },
@@ -94,9 +94,9 @@ export const TERMS: { id: string; title: string; points: string[] }[] = [
     id: "booking",
     title: "Booking and confirmation",
     points: [
-      "A booking made on this website is a request, not a confirmed contract. We'll confirm by email or phone within one working day.",
-      "Nothing is paid when you send a request. The hire is confirmed once we've spoken to you and checked your details.",
-      "Once your hire is confirmed, pay the hire charge by card on our secure payment page (Pay your balance), all at once or in parts of £50 or more, before pick-up. You can also pay by bank transfer or over the phone.",
+      "A booking made on this website is confirmed straight away, and we email you the details with your booking reference.",
+      "Nothing is paid when you book. We check the hirer's licence and documents before collection, and can cancel a booking if the hirer doesn't meet our driver requirements.",
+      "Pay the hire charge by card on our secure payment page (Pay your balance), all at once or in parts of £50 or more, before pick-up. You can also pay by bank transfer or over the phone.",
       "Prices shown are per night and include the vehicle, comprehensive insurance, breakdown cover and a gas bottle. Diesel isn't included.",
       "The minimum hire is three nights, or seven nights for pick-ups in July and August. The maximum is 28 nights.",
     ],
@@ -164,5 +164,5 @@ export const GOOD_TO_KNOW = (deposit: string) => [
   ["Included", "Insurance, breakdown cover and unlimited mileage. Diesel isn't included."],
   ["Collection", "From our Leeds depot from 3pm. Please return by 11am."],
   ["Drivers", "Aged 21 to 79, with a full licence held for at least two years. Extra drivers are £25 per hire."],
-  ["Booking", "Booking online is a request. We confirm by email or phone, usually within one working day, then you can pay online in full or in parts."],
+  ["Booking", "Bookings made online are confirmed straight away. Pay the hire online before pick-up, in full or in parts."],
 ] as const;

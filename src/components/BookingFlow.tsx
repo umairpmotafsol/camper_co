@@ -13,7 +13,7 @@ import { ArrowLeft, Check } from "./Icons";
 
 const EMPTY: Customer = { fullName: "", email: "", phone: "", address1: "", address2: "", town: "", postcode: "" };
 
-/** Steps 2 and 3: the hirer's details, then a last look before the request is sent. */
+/** Steps 2 and 3: the hirer's details, then a last look before booking. */
 export function BookingFlow({ van }: { van: Van }) {
   const params = useSearchParams();
   const router = useRouter();
@@ -75,7 +75,7 @@ export function BookingFlow({ van }: { van: Van }) {
         setErrors(err.fields);
         setStep("details");
       }
-      setFailure(err instanceof ApiError ? err.message : `We couldn't send your request. Please try again, or call us on ${PHONE}.`);
+      setFailure(err instanceof ApiError ? err.message : `We couldn't make your booking. Please try again, or call us on ${PHONE}.`);
       scrollTop();
     }
   }
@@ -104,7 +104,7 @@ export function BookingFlow({ van }: { van: Van }) {
         <li className={step === "confirm" ? "is-done" : undefined} aria-current={step === "details" ? "step" : undefined}>
           <b>{step === "confirm" ? <Check size={14} /> : 2}</b>Your details
         </li>
-        <li aria-current={step === "confirm" ? "step" : undefined}><b>3</b>Check and send</li>
+        <li aria-current={step === "confirm" ? "step" : undefined}><b>3</b>Check and book</li>
       </ol>
 
       <div className="split">
@@ -142,13 +142,13 @@ export function BookingFlow({ van }: { van: Van }) {
                 {errors.termsAccepted && <p className="field-error" id="termsAccepted-error" role="alert">{errors.termsAccepted}</p>}
               </div>
               <div className="form-actions">
-                <button className="btn btn-primary" type="submit">Continue to check and send</button>
+                <button className="btn btn-primary" type="submit">Continue to check and book</button>
               </div>
             </form>
           ) : (
             <section className="panel sticker" aria-labelledby="confirm-title">
-              <h1 className="flow-title" id="confirm-title">Check and send</h1>
-              <p className="flow-lead">Nothing is charged now. Sending this asks us to hold {van.name} for you, and we&apos;ll confirm within one working day.</p>
+              <h1 className="flow-title" id="confirm-title">Check and book</h1>
+              <p className="flow-lead">Nothing is charged now. Booking holds {van.name} for your dates straight away.</p>
 
               <dl className="review">
                 <div><dt>Van</dt><dd>{van.name}, {van.category.toLowerCase()} for {plural(people, "person", "people")}</dd></div>
@@ -164,14 +164,14 @@ export function BookingFlow({ van }: { van: Van }) {
               </div>
 
               <ul className="ticks next-list">
-                <li>We call or email to confirm, usually within one working day.</li>
+                <li>Your booking is confirmed straight away, and we email the details to {c.email}.</li>
                 <li>You upload photo ID and proof of address before collection.</li>
-                <li>Nothing is taken now. Once we confirm, you can pay the hire online by card, all at once or in parts. The refundable deposit is taken at collection.</li>
+                <li>Nothing is taken now. Pay the hire online by card before pick-up, all at once or in parts. The refundable deposit is taken at collection.</li>
               </ul>
 
               <div className="form-actions">
                 <button className="btn btn-primary" type="button" onClick={send} disabled={sending} aria-busy={sending}>
-                  {sending ? <><span className="spinner" aria-hidden="true" /> Sending your request…</> : "Send booking request"}
+                  {sending ? <><span className="spinner" aria-hidden="true" /> Booking…</> : "Confirm booking"}
                 </button>
               </div>
               <p className="form-note">Questions first? Call {PHONE} or email {EMAIL}.</p>

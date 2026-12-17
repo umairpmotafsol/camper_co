@@ -22,7 +22,8 @@ export type DateRange = { from: string; to: string };
 /** What the date picker holds while the customer is still choosing. */
 export type Selection = { from: string | null; to: string | null };
 
-export type BookingStatus = "pending" | "confirmed" | "cancelled";
+/** A website booking is confirmed as soon as it is made. Only the team cancels one. */
+export type BookingStatus = "confirmed" | "cancelled";
 
 export type Customer = {
   fullName: string;
@@ -90,6 +91,28 @@ export type CheckoutResult = {
   outstanding: number;
   hireTotal: number;
 };
+
+/** Extra nights the team has offered, as shown on the Extend your hire page. */
+export type ExtensionOffer = {
+  id: string;
+  reference: string;
+  name: string;
+  email: string;
+  van: string;
+  /** The current return date and the new one. */
+  from: string;
+  to: string;
+  nightly: { day: string; price: number }[];
+  extra: number;
+  /** Already owing on the hire before the extension. */
+  owing: number;
+  /** What the customer pays now: the extra nights plus anything owing. */
+  due: number;
+  /** The hire total once extended. */
+  hireTotal: number;
+};
+
+export type ExtensionState = { status: "open" | "paid" | "withdrawn"; paidAt?: string };
 
 export type EnquiryInput = {
   name: string;

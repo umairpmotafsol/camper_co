@@ -78,7 +78,7 @@ export function VanBooking({ van }: { van: Van }) {
           {taken ? "Choose other dates" : "Choose your dates"}
         </button>
       )}
-      <p className="b-note">We reply within one working day. Or call <b>{PHONE}</b>.</p>
+      <p className="b-note">Confirmed straight away. Questions? Call <b>{PHONE}</b>.</p>
     </aside>
   );
 }

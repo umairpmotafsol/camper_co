@@ -43,7 +43,7 @@ export function SiteFooter() {
         </div>
         <div className="legal">
           <p>© 2026 The Camper Co. All rights reserved.</p>
-          <p>Nothing is paid when you book. Every booking is confirmed by the team first.</p>
+          <p>Book online and you&apos;re confirmed straight away. Pay the hire online any time before pick-up.</p>
         </div>
       </div>
     </footer>

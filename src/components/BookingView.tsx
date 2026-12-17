@@ -11,7 +11,6 @@ import { Field, described } from "./Field";
 import { HireSummary } from "./HireSummary";
 
 const STATUS: Record<BookingStatus, { label: string; text: string }> = {
-  pending: { label: "Request received", text: "We'll call or email to confirm, usually within one working day." },
   confirmed: { label: "Confirmed", text: "Your hire is confirmed. We'll see you at the depot on collection day." },
   cancelled: { label: "Cancelled", text: `This booking has been cancelled. Call us on ${PHONE} if that's a surprise.` },
 };
@@ -76,13 +75,15 @@ export function BookingView({ params }: { params: Promise<{ reference: string }>
   const docsDone = booking.documents.some((d) => d.kind === "photo_id") && booking.documents.some((d) => d.kind === "proof_of_address");
   const paid = (booking.payments ?? []).reduce((s, p) => s + p.amount, 0);
   const paidUp = paid >= booking.hireTotal;
+  /** Just booked in this tab, so say thank you rather than show a plain record. */
+  const fresh = booking.status === "confirmed" && lastBookingName(booking.reference) !== null;
 
   return (
     <div className="confirm">
       <header className="page-head">
         <p className={`status-tag is-${booking.status}`}>{status.label}</p>
-        <h1>{booking.status === "pending" ? `Thanks, ${booking.customer.fullName.split(" ")[0]}. We've got your request.` : `Booking ${booking.reference}`}</h1>
-        <p className="lead">{booking.status === "pending" ? `We'll call you or email ${booking.customer.email} to confirm, usually within one working day.` : status.text}</p>
+        <h1>{fresh ? `Thanks, ${booking.customer.fullName.split(" ")[0]}. You're booked.` : `Booking ${booking.reference}`}</h1>
+        <p className="lead">{fresh ? `${van?.name ?? "Your van"} is yours for those dates. We've sent the details to ${booking.customer.email}.` : status.text}</p>
       </header>
 
       <div className="split">
@@ -97,8 +98,8 @@ export function BookingView({ params }: { params: Promise<{ reference: string }>
             <h2 id="next-title">What happens next</h2>
             <ol className="next-steps">
               <li className={booking.status === "confirmed" ? "is-done" : undefined}>
-                <h3>We confirm your hire</h3>
-                <p>One of the team calls or emails within one working day to check the details and answer any questions.</p>
+                <h3>You&apos;re booked</h3>
+                <p>Your dates are held as soon as you book. Keep your reference handy for paying and uploading documents.</p>
               </li>
               <li className={docsDone ? "is-done" : undefined}>
                 <h3>Upload your documents</h3>
@@ -107,7 +108,7 @@ export function BookingView({ params }: { params: Promise<{ reference: string }>
               </li>
               <li className={paidUp ? "is-done" : undefined}>
                 <h3>Pay your balance</h3>
-                {!paidUp && <p>Once we&apos;ve confirmed, pay the {gbp(booking.hireTotal)} hire by card before pick-up, all at once or in parts.{paid > 0 ? ` You've paid ${gbp(paid)} so far.` : ""}</p>}
+                {!paidUp && <p>Pay the {gbp(booking.hireTotal)} hire by card before pick-up, all at once or in parts.{paid > 0 ? ` You've paid ${gbp(paid)} so far.` : ""}</p>}
                 {paidUp ? <p className="done-note">Thanks, your hire is paid in full.</p> : booking.status === "confirmed" && <Link className="btn btn-sm" href={`/pay?ref=${booking.reference}`}>{paid > 0 ? "Pay the rest" : "Pay now"}</Link>}
               </li>
               <li>
